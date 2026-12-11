@@ -368,7 +368,8 @@ function do_download() {
 
     # Duplication check #1 (Check existence of DETAIL_PAGE_URL from DB)
     if ! check_db_detail_page "${DETAIL_PAGE_URL}"; then
-        [[ ${OPT_IGNORE_URL_CHECK} ]] && return 0 || return 1 # Ignore if '--forca-all' specified
+        # With --ignore-url-check, skip the known detail page and continue scanning.
+        [[ ${OPT_IGNORE_URL_CHECK} ]] && return 0 || return 1
     fi
 
     # Get photo detail data
@@ -382,7 +383,8 @@ function do_download() {
 
     # Duplication check #2 (Check existence of PHOTO_ORIG_FILENAME from DB)
     if ! check_db_filename "${PHOTO_ORIG_FILENAME}"; then
-        [[ ${OPT_IGNORE_URL_CHECK} ]] && return 0 || return 1 # Ignore if '--forca-all' specified
+        # With --ignore-url-check, skip the known filename and continue scanning.
+        [[ ${OPT_IGNORE_URL_CHECK} ]] && return 0 || return 1
     fi
 
     # Do download until success

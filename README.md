@@ -53,8 +53,8 @@ Bing Wallpaper is available in many countries. This option is for selecting them
 COUNTRY: all, jp, us, uk, au, ca, in, fr, it, de, es, br, cn
 [default: all]
 
-##### --force-all
-By default, the tool downloads images in date order from newest to oldest, and terminates when it reaches a previously downloaded image. Setting this option will prevent it from stopping in that case. This is useful if you want to download all images across the gallery.
+##### --ignore-url-check
+By default, the downloader stops scanning the current gallery (or the current month with `--concurrent-month`) when it finds a detail page ID or original image filename already in the database. With `--ignore-url-check`, it skips that image and continues scanning.
 
 ##### --hd
 Download HD or larger wallpaper only.
