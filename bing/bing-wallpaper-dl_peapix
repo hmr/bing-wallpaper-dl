@@ -226,8 +226,8 @@ function get_info_hash_duplicated() {
     fi
     local hash_blake3="${1}"
 
-    local query="SELECT gallery_id,updated_date,title FROM bing_photos WHERE hash_blake2='${hash_blake3}'"
-    local result="$(sqlite2 "${DB_FILE}" "${query}")" \
+    local query="SELECT gallery_id,updated_date,title FROM bing_photos WHERE hash_blake3='${hash_blake3}'"
+    local result="$(sqlite3 "${DB_FILE}" "${query}")" \
         || { echo "ERROR: sqlite3 error $? at ${FUNCNAME[0]}()"; exit 1;}
 
     echo "${result}"
