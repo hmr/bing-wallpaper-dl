@@ -578,6 +578,7 @@ function month_loop() {
         h_rule -
         w_echo "MONTH: $MONTH [${BASE_URL}${CNT}${YEAR}/${MONTH}]"
         h_rule -
+        echo "${BASE_URL}${CNT}${YEAR}/${MONTH}"
         DETAIL_PAGE_LIST=()
         DETAIL_PAGE_LIST=($(curl -s "${BASE_URL}${CNT}${YEAR}/${MONTH}" \
             | grep "${SCRAPING_KEYWORD}" \
@@ -585,7 +586,7 @@ function month_loop() {
             | "${GNU_SED_BIN}" -e 's/href="\(.\+\)"/\1/g'))
 
         # Array null check
-        if [[ -z "${my_array[*]-}" ]]; then
+        if [[ -z "${DETAIL_PAGE_LIST[*]-}" ]]; then
             echo "ERROR: Can't parse HTML correctly @ ${FUNCNAME[0]}()"
             exit 1
         fi
