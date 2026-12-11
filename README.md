@@ -14,12 +14,6 @@ Clone this repository `git clone https://github.com/hmr/bing-wallpaper-dl.git`
 - 2nd time execution
     - `./bing-wallpaper-dl_peapix --gallery-all --concurrent-month --auto-resume --ignore-url-check`
 
-### For Unsplash's wallpaper collection
-**!!CURRENTLY NOT WORKING!!**
-- cd to unsplash directory `cd unsplash`
-- mkdir output directory `mkdir output`
-- execute `./unsplash-wallpaper.bash`
-
 ## Supported platform
 Any unix/linux/macOS with following softwares installed.
 - bash
@@ -28,7 +22,6 @@ Any unix/linux/macOS with following softwares installed.
 - GNU grep
 - GNU sed
 - GNU date(coreutils)
-- jq (unsplash only)
 
 ##  Detailed description
 
