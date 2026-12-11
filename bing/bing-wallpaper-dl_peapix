@@ -74,6 +74,15 @@ function check_required_software() {
         exit 1
     fi
 
+    if command -v gseq > /dev/null; then
+        SEQ_BIN="gseq"
+    elif command -v seq > /dev/null; then
+        SEQ_BIN="seq"
+    else
+        echo "This program requires gseq or seq." >&2
+        exit 1
+    fi
+
     # sips(macOS) or identify(ImageMagick)
     if type sips > /dev/null && sips --version | grep -q "sips"; then
         echo "Using sips as image manipulator"
@@ -101,7 +110,6 @@ function enable_loadables () {
     do_enable cat
     do_enable echo
     do_enable rm
-    do_enable seq
     do_enable sleep
 }
 
@@ -613,22 +621,24 @@ function year_loop() {
         h_rule "-"
         w_echo "YEAR: $YEAR"
 
-        # Adjust the months to download
+        # Adjust the last month to OPT_END_AT
         # TODO: Complete patterns
         if [[ ${OPT_END_AT} ]]; then
-            if [[ ${YEAR} -eq $(${GNU_DATE_BIN} +'%Y') ]]; then
-                if [[ ${YEAR} -eq $(${GNU_DATE_BIN} -d "${OPT_END_AT}" +'%Y') ]]; then
-                    L_MONTHS=( $(printf "%02d " $(seq "$(${GNU_DATE_BIN} +%m)" "$(${GNU_DATE_BIN} -d ${OPT_END_AT} +%m)" ) ) )
-                else
-                    L_MONTHS=( $(printf "%02d " $(seq "$(${GNU_DATE_BIN} +%m)" "1") ) )
-                fi
-            else
-                if [[ ${YEAR} -eq $(${GNU_DATE_BIN} -d "${OPT_END_AT}" +'%Y') ]]; then
-                    L_MONTHS=( $(printf "%02d " $(seq "12" "$(${GNU_DATE_BIN} -d ${OPT_END_AT} +%m)" ) ) )
-                else
-                    L_MONTHS=( $(printf "%02d " $(seq 12 1) ) )
-                fi
+            local first_month=12 last_month=1
+            # Is it the current year?
+            if [[ ${YEAR} -eq $("${GNU_DATE_BIN}" +%Y) ]]; then
+                # Start from the current month
+                first_month=$("${GNU_DATE_BIN}" +%-m)
             fi
+            # Is it the year of OPT_END_AT?
+            if [[ ${YEAR} -eq $("${GNU_DATE_BIN}" -d "${OPT_END_AT}" +%Y) ]]; then
+                last_month=$("${GNU_DATE_BIN}" -d "${OPT_END_AT}" +%-m)
+            fi
+            # Use an explicit descending step for both seq variants, then pad months for gallery URLs.
+            L_MONTHS=()
+            while read -r MONTH; do
+                L_MONTHS+=( "$(printf '%02d' "${MONTH}")" )
+            done < <("${SEQ_BIN}" "${first_month}" -1 "${last_month}")
         fi
         echo "L_MONTHS for ${YEAR}: ${L_MONTHS[*]}"
         month_loop "${L_MONTHS[@]}"
@@ -675,7 +685,7 @@ function gallery_loop() {
             }
             echo "Last download: ${OPT_END_AT}"
             END_YEAR=${OPT_END_AT:0:4} || END_YEAR=2010
-            OPT_YEAR=( $(seq "${START_YEAR}" "${END_YEAR}") )
+            OPT_YEAR=( $("${SEQ_BIN}" "${START_YEAR}" -1 "${END_YEAR}") )
             echo "OPT_YEAR : ${OPT_YEAR[*]}"
         fi
 
@@ -959,7 +969,7 @@ if [[ ! ${OPT_END_AT} ]]; then
 fi
 START_YEAR=${OPT_START_FROM:0:4}
 END_YEAR=${OPT_END_AT:0:4}
-OPT_YEAR=( $(seq "${START_YEAR}" "${END_YEAR}") )
+OPT_YEAR=( $("${SEQ_BIN}" "${START_YEAR}" -1 "${END_YEAR}") )
 OPT_MONTH=(12 11 10 09 08 07 06 05 04 03 02 01)
 echo "OPT_YEAR : ${OPT_YEAR[*]}"
 echo "OPT_MONTH: ${OPT_MONTH[*]}"
