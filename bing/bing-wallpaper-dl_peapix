@@ -149,6 +149,7 @@ function create_table() {
         id              integer     primary key,
         site_id         text        not null,
         gallery_id      text        not null,
+        original_date   text        not null,
         updated_date    text        not null,
         title           text        not null,
         photo_url       text        not null,
@@ -158,6 +159,7 @@ function create_table() {
         saved_filename  text        not null,
         hash_blake3     text,
         detail_page     integer     not null,
+        copyright       text,
         short_desc      text,
         long_desc       text
     );"
@@ -167,35 +169,6 @@ function create_table() {
         exit 3
     fi
 
-    # Table to store last execution date for each gallery
-    SQL="
-    create table if not exists gallery_date (
-        site_id         text        not null,
-        gallery_id      text        primary key,
-        exec_date       text        not null
-    );"
-
-    if ! sqlite3 "${DB_FILE}" "${SQL}"; then
-        echo "ERROR: create table(3) failed."
-        exit 3
-    fi
-
-    local exec_date="1901-01-01"
-    for cnt in "${OPT_CNT[@]}"; do
-        SQL="
-        INSERT INTO gallery_date(site_id, gallery_id, exec_date)
-        VALUES ( '${SITE_ID}', '${cnt}', '${exec_date}'
-        );'"
-
-        local RETCODE="255"
-        while [[ ${RETCODE} -ne 0 ]]; do
-            sqlite3 "${DB_FILE}" <<< "${SQL_INSERT}" 2>> "${ERROR_LOG_FILE}"
-            RETCODE=$?
-            if [[ ${RETCODE} -ne 0 ]]; then
-                echo "ERROR: DB insert error [code:${RETCODE}] @ ${FUNCNAME[0]}" >> "${ERROR_LOG_FILE}"
-            fi
-        done
-    done
 }
 
 # Check the existence of the table.
