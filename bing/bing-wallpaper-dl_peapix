@@ -728,7 +728,7 @@ Process the command-line options for the script.
 [OPTIONS]
   --concurrent-gallery      [BETA] Parallel download for galleries. CURRENTLY NOT RECOMMENDED.
   --concurrent-month        [BETA] Parallel download for months.
-  --concurrency <n>         [BETA] Maximum number of concurrent processes. [default: 4]
+  --concurrency <n>         [BETA] Process at most n months at once with --concurrent-month (n >= 1, default: 4).
 
   --gallery-<CN>            Download wallpapers from these galleries. [default: all]
                             CN: all, jp, us, uk, au, ca, in, fr, it, de, es, br, cn
@@ -775,12 +775,12 @@ function mangle_options {
                 OPT_CONCURRENT_MONTH=1
                 echo "opt: concurrent-month";;
             --concurrency )
-                if [[ ${2} =~ ^[0-9]+$ ]]; then
-                    OPT_MAX_CONCURRENCY=${2}
+                if [[ ${2} =~ ^0*([1-9][0-9]*)$ ]]; then
+                    OPT_MAX_CONCURRENCY=${BASH_REMATCH[1]}
                     echo "opt: concurrency ${OPT_MAX_CONCURRENCY}"
                     shift
                 else
-                    echo "ERROR: concurrency: numerical value must be specified."
+                    echo "ERROR: --concurrency requires an integer greater than zero." >&2
                     exit 1
                 fi;;
             --start-from )

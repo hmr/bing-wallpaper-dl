@@ -51,8 +51,8 @@ Set the exclusive cutoff for the backward scan (default: `2010-01-01`). For exam
 ##### --concurrent-month
 Parallel download for months.
 
-##### --concurrency
-Maximum number of concurrent processes [default: 4].
+##### `--concurrency N`
+With `--concurrent-month`, process at most `N` months at the same time. Specify an integer of 1 or greater (default: 4).
 
 ##### --gallery-[COUNTRY]
 Bing Wallpaper is available in many countries. This option is for selecting them. For example, to select Japan, use `--gallery-jp`. Multiple countries can be specified. `--gallery-all` is equivalent to specifying all countries.
