@@ -418,8 +418,8 @@ function do_download() {
         local PHOTO_WIDTH="$(sips -g pixelWidth "${PHOTO_FILENAME}" | grep "pixel" | tr -d " " | cut -d ":" -f 2)"
         local PHOTO_HEIGHT="$(sips -g pixelHeight "${PHOTO_FILENAME}" | grep "pixel" | tr -d " " | cut -d ":" -f 2)"
     elif [[ ${IMG_MANIP} = "identify" ]]; then
-        local PHOTO_WIDTH="$(identify -format "%w")"
-        local PHOTO_HEIGHT="$(identify -format "%h")"
+        local PHOTO_WIDTH="$(identify -format "%w" "${PHOTO_FILENAME}")"
+        local PHOTO_HEIGHT="$(identify -format "%h" "${PHOTO_FILENAME}")"
     fi
     # w_echo "RESOLUTION: ${PHOTO_WIDTH}x${PHOTO_HEIGHT}"
 
