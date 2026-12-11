@@ -18,6 +18,9 @@ Clone this repository `git clone https://github.com/hmr/bing-wallpaper-dl.git`
 Any unix/linux/macOS with following softwares installed.
 - bash
 - curl
+- `sqlite3` to store and query wallpaper metadata
+- `b3sum` to detect duplicate images by their BLAKE3 hashes
+- `file` to verify that downloaded files are JPEG images
 - sips(macOS only) or identify(ImageMagick)
 - GNU grep
 - GNU sed
