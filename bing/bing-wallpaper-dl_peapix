@@ -511,7 +511,7 @@ function day_loop() {
         local PAGE="${DETAIL_PAGE_LIST[i]}"
         local L_PID
         (( OPT_CONCURRENT_GALLERY || OPT_CONCURRENT_MONTH )) && L_PID="${BASHPID}" || L_PID="${$}"
-        printf "PID:%7d / Total Attempts:%d / Gallery:%s/%d / %s-%s-%02d / Downloaded:%d\n" \
+        printf "PID:%7d / Total Attempts:%2d / Gallery:%s/%2d / %s-%s-%02d / Downloaded:%d\n" \
             "${L_PID}" \
             "${DL_NUM}" \
             "$(basename "${CNT}" | tr '[:lower:]' '[:upper:]')" \
