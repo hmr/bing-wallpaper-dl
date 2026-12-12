@@ -30,7 +30,7 @@ Any unix/linux/macOS with following softwares installed.
 
 ### Bing Wallpaper Downloader
 
-This script downloads Bing Wallpapers from today's date to the past (until 2010-01-01). You can select multiple galleries (countries).
+By default, this script scans backwards from today through 2010-01-01, inclusive. You can select multiple galleries (countries).
 
 Syntax: `bing-wallpaper-dl_peapix [Options]`
 
@@ -46,7 +46,7 @@ Download latest to last downloaded date only.
 Select the year to start scanning backwards. The default is today's date. The downloader currently uses only the year: it starts with the current month for the current year, or December for a past year. For example, `--start-from 2024-06-15` starts with December 2024 when run in a later year.
 
 ##### `--end-at YYYY-MM-DD`
-Set the exclusive cutoff for the backward scan (default: `2010-01-01`). For example, `--end-at 2024-06-15` makes June 16 the earliest day eligible for download. The downloader infers the day from the entry's position in the monthly gallery, so gaps can affect the cutoff. With `--auto-resume`, the latest date recorded for each gallery overrides `--end-at`.
+Set the exclusive cutoff for the backward scan (default: `2009-12-31`). The default makes January 1, 2010 the earliest day eligible for download. For example, `--end-at 2024-06-15` makes June 16 the earliest eligible day. The downloader infers the day from the entry's position in the monthly gallery, so gaps can affect the cutoff. With `--auto-resume`, the latest date recorded for each gallery overrides `--end-at`.
 
 ##### --concurrent-month
 Parallel download for months.

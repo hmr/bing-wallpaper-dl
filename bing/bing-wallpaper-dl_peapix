@@ -10,7 +10,7 @@
 # ORIGIN: 2024-03-25T22:03:23
 
 OPT_MAX_CONCURRENCY=4
-DEFAULT_END_AT="2010-01-01"
+DEFAULT_END_AT="2009-12-31"
 
 # TODO: Output directory should be changeable as an option.
 OUTPUT_DIR="output"
@@ -603,6 +603,15 @@ function month_loop() {
     fi
 }
 
+# Build the scan range from the first day after the exclusive cutoff.
+function set_scan_years() {
+    local earliest_month
+    earliest_month=$("${GNU_DATE_BIN}" -d "${OPT_END_AT} +1 day" '+%Y-%-m') || return 1
+    END_YEAR=${earliest_month%-*}
+    END_MONTH=${earliest_month#*-}
+    OPT_YEAR=( $("${SEQ_BIN}" "${START_YEAR}" -1 "${END_YEAR}") )
+}
+
 # Invoke month_loop() for each year.
 # Args: none
 function year_loop() {
@@ -617,8 +626,7 @@ function year_loop() {
         h_rule "-"
         w_echo "YEAR: $YEAR"
 
-        # Adjust the last month to OPT_END_AT
-        # TODO: Complete patterns
+        # Stop at the month containing the first eligible day.
         if [[ ${OPT_END_AT} ]]; then
             local first_month=12 last_month=1
             # Is it the current year?
@@ -626,9 +634,8 @@ function year_loop() {
                 # Start from the current month
                 first_month=$("${GNU_DATE_BIN}" +%-m)
             fi
-            # Is it the year of OPT_END_AT?
-            if [[ ${YEAR} -eq $("${GNU_DATE_BIN}" -d "${OPT_END_AT}" +%Y) ]]; then
-                last_month=$("${GNU_DATE_BIN}" -d "${OPT_END_AT}" +%-m)
+            if [[ ${YEAR} -eq ${END_YEAR} ]]; then
+                last_month=${END_MONTH}
             fi
             # Use an explicit descending step for both seq variants, then pad months for gallery URLs.
             L_MONTHS=()
@@ -680,8 +687,7 @@ function gallery_loop() {
                 exit 1
             }
             echo "Last download: ${OPT_END_AT}"
-            END_YEAR=${OPT_END_AT:0:4} || END_YEAR=2010
-            OPT_YEAR=( $("${SEQ_BIN}" "${START_YEAR}" -1 "${END_YEAR}") )
+            set_scan_years || exit 1
             echo "OPT_YEAR : ${OPT_YEAR[*]}"
         fi
 
@@ -732,10 +738,8 @@ Process the command-line options for the script.
   --ignore-url-check        Doesn't stop if it was already downloaded photo.
   --auto-resume             Download from today to last downloaded date for each gallery.
   --start-from <yyyy-mm-dd> Start to download from this date. [default: today's date]
-  --end-at <yyyy-mm-dd>     End to download at thid date. [default: 2010-01-01]
-                            (*) This program downloads wallpapers backwards in time.
-                            Therefore, the start date must be in the future rather than
-                            the end date."
+  --end-at <yyyy-mm-dd>     Exclusive cutoff for the backward scan. [default: ${DEFAULT_END_AT}]
+                            The default cutoff includes 2010-01-01 in the scan.
 
   --hd                      Download only wallpapers with HD or higher resolution.
   --hd-plus                 Download only wallpapers with larger-than-HD resolution.
@@ -964,8 +968,7 @@ if [[ ! ${OPT_END_AT} ]]; then
     OPT_END_AT="${DEFAULT_END_AT}"
 fi
 START_YEAR=${OPT_START_FROM:0:4}
-END_YEAR=${OPT_END_AT:0:4}
-OPT_YEAR=( $("${SEQ_BIN}" "${START_YEAR}" -1 "${END_YEAR}") )
+set_scan_years || exit 1
 OPT_MONTH=(12 11 10 09 08 07 06 05 04 03 02 01)
 echo "OPT_YEAR : ${OPT_YEAR[*]}"
 echo "OPT_MONTH: ${OPT_MONTH[*]}"
