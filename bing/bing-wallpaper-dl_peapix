@@ -468,22 +468,16 @@ function do_download() {
     sleep 1
 }
 
-# Derived from https://sousaku-memo.net/php-system/2593
-# Count running jobs only
-# Args: none
-function running_jobs_count() {
-  # -r は running のジョブだけを出力するオプション
-  jobs -r | wc -l
-}
-
 # Invoke do_download() to download daily images.
-# Args: List of detail pages of photo.
+# Args: Worker number followed by photo detail pages.
 function day_loop() {
     local -a DETAIL_PAGE_LIST
-    if [[ ${#} -lt 1 ]]; then
+    if [[ ${#} -lt 2 ]]; then
         echo "ERROR: Not enough args @ ${FUNCNAME[0]}()"
         exit 1
     fi
+    local worker_number=$1
+    shift
     local DETAIL_PAGE_LIST=("$@")
     # Reverse the month order
     for (( i = ${#DETAIL_PAGE_LIST[@]} - 1; i >= 0; i-- )); do
@@ -509,10 +503,8 @@ function day_loop() {
         (( BREAK_TO_NEXT_GALLERY > 0 )) && break
 
         local PAGE="${DETAIL_PAGE_LIST[i]}"
-        local L_PID
-        (( OPT_CONCURRENT_GALLERY || OPT_CONCURRENT_MONTH )) && L_PID="${BASHPID}" || L_PID="${$}"
-        printf "PID:%7d / Total Attempts:%2d / Gallery:%s/%2d / %s-%s-%02d / Downloaded:%d\n" \
-            "${L_PID}" \
+        printf "Worker:%2d / Total Attempts:%2d / Gallery:%s/%2d / %s-%s-%02d / Downloaded:%d\n" \
+            "${worker_number}" \
             "${DL_NUM}" \
             "$(basename "${CNT}" | tr '[:lower:]' '[:upper:]')" \
             "${C_DL_NUM}" \
@@ -531,8 +523,7 @@ function day_loop() {
 
         # Quit if shutdown flag had been set by safe_exit()
         if [[ ${G_SHUTDOWN} ]]; then
-            (( OPT_CONCURRENT_GALLERY || OPT_CONCURRENT_MONTH )) && L_PID="${BASHPID}" || L_PID="${!}"
-            echo "Quitting #${L_PID}@${FUNCNAME[0]}()"
+            echo "Quitting worker ${worker_number} @ ${FUNCNAME[0]}()"
             exit
         fi
         w_echo
@@ -543,7 +534,8 @@ function day_loop() {
 # ** Concurrent invoking for months **
 # Args: List of months to process.
 function month_loop() {
-    local -a L_MONTHS DETAIL_PAGE_LIST RESULTS CM_PID
+    local -a L_MONTHS DETAIL_PAGE_LIST results slot_pids slot_result_indices
+    local slot pid result_index=0
     if [[ ${#} -lt 1 ]]; then
         echo "ERROR: Not enough args @ ${FUNCNAME[0]}()"
         exit 1
@@ -571,16 +563,28 @@ function month_loop() {
         fi
 
         if [[ ${OPT_CONCURRENT_MONTH} ]]; then
-            # Concurrent download for month
-            while (( $(running_jobs_count) >= OPT_MAX_CONCURRENCY )); do
+            while :; do
+                for (( slot=1; slot<=OPT_MAX_CONCURRENCY; slot++ )); do
+                    pid=${slot_pids[slot]}
+                    [[ -z ${pid} ]] && break
+                    # Keep live jobs in their slots and reap finished jobs before reuse.
+                    if ! kill -0 "${pid}" 2>/dev/null; then
+                        wait "${pid}"
+                        results[${slot_result_indices[slot]}]=$?
+                        break
+                    fi
+                done
+                (( slot <= OPT_MAX_CONCURRENCY )) && break
                 sleep 1
             done
-            day_loop "${DETAIL_PAGE_LIST[@]}" &
-            CM_PID+=(${!})
+            day_loop "${slot}" "${DETAIL_PAGE_LIST[@]}" &
+            slot_pids[slot]=$!
+            slot_result_indices[slot]=${result_index}
+            (( result_index++ ))
             sleep 1
         else
             # Sequential processing
-            day_loop "${DETAIL_PAGE_LIST[@]}"
+            day_loop 1 "${DETAIL_PAGE_LIST[@]}"
         fi
 
         # Quit if shutdown flag had been set by safe_exit()
@@ -591,14 +595,13 @@ function month_loop() {
         fi
     done
 
-    # Wait for threads
+    # Reap the remaining jobs and report results in launch order.
     if [[ ${OPT_CONCURRENT_MONTH} ]]; then
-        local RESULTS=()
-        for PID in "${CM_PID[@]}"; do
-            wait "${PID}"
-            RESULTS+=($?)
+        for slot in "${!slot_pids[@]}"; do
+            wait "${slot_pids[slot]}"
+            results[${slot_result_indices[slot]}]=$?
         done
-        echo "Gallery: [$(basename "${CNT}")] Results: ${RESULTS[*]}"
+        echo "Gallery: [$(basename "${CNT}")] Results: ${results[*]}"
         echo
     fi
 }
