@@ -468,6 +468,33 @@ function do_download() {
     sleep 1
 }
 
+# Allocate and print attempt numbers before starting the download.
+function print_attempt() (
+    local worker_number=$1 day=$2 gallery total_attempts=0 gallery_attempts=0
+    gallery=$(basename "${CNT}") || return 1
+    local gallery_file="${ATTEMPT_DIR}/gallery-${gallery}"
+    local gallery_label
+    gallery_label=$(printf '%s' "${gallery}" | tr '[:lower:]' '[:upper:]')
+
+    while ! mkdir "${ATTEMPT_DIR}/lock" 2>/dev/null; do
+        [[ -d ${ATTEMPT_DIR} ]] || return 1
+        sleep 0.05
+    done
+    trap 'rmdir "${ATTEMPT_DIR}/lock"' EXIT
+    if [[ -f ${ATTEMPT_DIR}/total ]]; then
+        read -r total_attempts < "${ATTEMPT_DIR}/total" || return 1
+    fi
+    if [[ -f ${gallery_file} ]]; then
+        read -r gallery_attempts < "${gallery_file}" || return 1
+    fi
+    (( ++total_attempts, ++gallery_attempts ))
+    printf '%d\n' "${total_attempts}" > "${ATTEMPT_DIR}/total" || return 1
+    printf '%d\n' "${gallery_attempts}" > "${gallery_file}" || return 1
+    printf "Worker:%2d / Total Attempts:%5d / Gallery:%s/%5d / %s-%s-%02d / Downloaded:%d\n" \
+        "${worker_number}" "${total_attempts}" "${gallery_label}" "${gallery_attempts}" \
+        "${YEAR}" "${MONTH}" "${day}" "${DOWNLOADED_NUM}"
+)
+
 # Invoke do_download() to download daily images.
 # Args: Worker number followed by photo detail pages.
 function day_loop() {
@@ -503,21 +530,13 @@ function day_loop() {
         (( BREAK_TO_NEXT_GALLERY > 0 )) && break
 
         local PAGE="${DETAIL_PAGE_LIST[i]}"
-        printf "Worker:%2d / Total Attempts:%2d / Gallery:%s/%2d / %s-%s-%02d / Downloaded:%d\n" \
-            "${worker_number}" \
-            "${DL_NUM}" \
-            "$(basename "${CNT}" | tr '[:lower:]' '[:upper:]')" \
-            "${C_DL_NUM}" \
-            "${YEAR}" \
-            "${MONTH}" \
-            "$((i+1))" \
-            "${DOWNLOADED_NUM}"
+        if ! print_attempt "${worker_number}" "$((i+1))"; then
+            echo "ERROR: Cannot update download attempt counters." >&2
+            return 1
+        fi
 
         # Set break-from-this-gallery flag if do_download() returns false
-        if do_download "${PAGE}"; then
-            (( DL_NUM++ ))
-            (( C_DL_NUM++ ))
-        else
+        if ! do_download "${PAGE}"; then
             BREAK_TO_NEXT_GALLERY=1
         fi
 
@@ -694,7 +713,6 @@ function gallery_loop() {
             echo "OPT_YEAR : ${OPT_YEAR[*]}"
         fi
 
-        C_DL_NUM=1 # Number of downloads per gallery
         # Concurrent download for galleries
         if [[ ${OPT_CONCURRENT_GALLERY} ]]; then
             year_loop&
@@ -947,7 +965,6 @@ C_FR="/bing/fr/"; C_IN="/bing/in/"; C_JP="/bing/jp/"; C_ES="/bing/es/"; C_UK="/b
 C_US="/bing/us/"; C_IT="/bing/it/"; C_BR="/bing/br/";
 
 # Misc variables
-DL_NUM=1
 DOWNLOADED_NUM=0
 
 OPT_YEAR=()     # Array to store years
@@ -989,5 +1006,7 @@ if ! check_table_existence "bing_photos"; then
 fi
 
 # Main process
+ATTEMPT_DIR=$(mktemp -d "${TMPDIR:-/tmp}/bing-wallpaper-attempts.XXXXXXXX") || exit 1
+trap 'rm -rf -- "${ATTEMPT_DIR}"' EXIT
 gallery_loop
 # -> month_loop() -> day_loop() -> do_download()
