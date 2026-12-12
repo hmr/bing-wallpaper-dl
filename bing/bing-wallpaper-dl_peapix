@@ -23,6 +23,13 @@ ERROR_LOG_FILE="bing_wallpaper.error.log"
 declare G_SHUTDOWN
 function safe_exit() {
     G_SHUTDOWN=1
+    if [[ -n ${ATTEMPT_DIR} ]]; then
+        : > "${ATTEMPT_DIR}/shutdown"
+    fi
+}
+
+function shutdown_requested() {
+    [[ -n ${G_SHUTDOWN} || ( -n ${ATTEMPT_DIR} && -f ${ATTEMPT_DIR}/shutdown ) ]]
 }
 
 # Experimental function for key input during downloading
@@ -479,6 +486,8 @@ function do_download() {
 
 # Allocate and print attempt numbers before starting the download.
 function print_attempt() (
+    # The parent records SIGINT for all workers, including those waiting for the lock.
+    trap '' SIGINT
     local worker_number=$1 day=$2 gallery total_attempts=0 gallery_attempts=0
     gallery=$(basename "${CNT}") || return 1
     local gallery_file="${ATTEMPT_DIR}/gallery-${gallery}"
@@ -486,10 +495,12 @@ function print_attempt() (
     gallery_label=$(printf '%s' "${gallery}" | tr '[:lower:]' '[:upper:]')
 
     while ! mkdir "${ATTEMPT_DIR}/lock" 2>/dev/null; do
+        shutdown_requested && return 130
         [[ -d ${ATTEMPT_DIR} ]] || return 1
         sleep 0.05
     done
     trap 'rmdir "${ATTEMPT_DIR}/lock"' EXIT
+    shutdown_requested && return 130
     if [[ -f ${ATTEMPT_DIR}/total ]]; then
         read -r total_attempts < "${ATTEMPT_DIR}/total" || return 1
     fi
@@ -539,10 +550,13 @@ function day_loop() {
         (( BREAK_TO_NEXT_GALLERY > 0 )) && break
 
         local PAGE="${DETAIL_PAGE_LIST[i]}"
+        shutdown_requested && return 130
         if ! print_attempt "${worker_number}" "$((i+1))"; then
+            shutdown_requested && return 130
             echo "ERROR: Cannot update download attempt counters." >&2
             return 1
         fi
+        shutdown_requested && return 130
 
         # Set break-from-this-gallery flag if do_download() returns false
         if ! do_download "${PAGE}"; then
@@ -550,9 +564,9 @@ function day_loop() {
         fi
 
         # Quit if shutdown flag had been set by safe_exit()
-        if [[ ${G_SHUTDOWN} ]]; then
+        if shutdown_requested; then
             echo "Quitting worker ${worker_number} @ ${FUNCNAME[0]}()"
-            exit
+            return 130
         fi
         w_echo
     done
@@ -563,7 +577,7 @@ function day_loop() {
 # Args: List of months to process.
 function month_loop() {
     local -a L_MONTHS DETAIL_PAGE_LIST results slot_pids slot_result_indices
-    local slot pid result_index=0
+    local slot pid status result_index=0
     if [[ ${#} -lt 1 ]]; then
         echo "ERROR: Not enough args @ ${FUNCNAME[0]}()"
         exit 1
@@ -571,6 +585,7 @@ function month_loop() {
     local L_MONTHS=("$@")
 
     for MONTH in "${L_MONTHS[@]}"; do
+        shutdown_requested && break
         # Break to year_loop() if the flag is set.
         (( BREAK_TO_NEXT_GALLERY > 0 )) && break;
 
@@ -583,6 +598,7 @@ function month_loop() {
             | "${GNU_GREP_BIN}" -Po 'href=".+?"' \
             | "${GNU_SED_BIN}" -e 's/href="\(.\+\)"/\1/g'))
 
+        shutdown_requested && break
         if (( ${#DETAIL_PAGE_LIST[@]} == 0 )); then
             echo "No image links found at ${BASE_URL}${CNT}${YEAR}/${MONTH}"
             echo "Skipping older months for this gallery."
@@ -592,6 +608,7 @@ function month_loop() {
 
         if [[ ${OPT_CONCURRENT_MONTH} ]]; then
             while :; do
+                shutdown_requested && break 2
                 for (( slot=1; slot<=OPT_MAX_CONCURRENCY; slot++ )); do
                     pid=${slot_pids[slot]}
                     [[ -z ${pid} ]] && break
@@ -605,6 +622,7 @@ function month_loop() {
                 (( slot <= OPT_MAX_CONCURRENCY )) && break
                 sleep 0.05
             done
+            shutdown_requested && break
             day_loop "${slot}" "${DETAIL_PAGE_LIST[@]}" &
             slot_pids[slot]=$!
             slot_result_indices[slot]=${result_index}
@@ -613,20 +631,21 @@ function month_loop() {
             # Sequential processing
             day_loop 1 "${DETAIL_PAGE_LIST[@]}"
         fi
-
-        # Quit if shutdown flag had been set by safe_exit()
-        if [[ ${G_SHUTDOWN} ]]; then
-            (( OPT_CONCURRENT_GALLERY || OPT_CONCURRENT_MONTH )) && L_PID="${BASHPID}" || L_PID="${!}"
-            echo "Quitting #${L_PID}@${FUNCNAME[0]}()"
-            exit
-        fi
     done
 
-    # Reap the remaining jobs and report results in launch order.
+    # Let workers finish before the parent removes the shared counter directory.
     if [[ ${OPT_CONCURRENT_MONTH} ]]; then
         for slot in "${!slot_pids[@]}"; do
-            wait "${slot_pids[slot]}"
-            results[${slot_result_indices[slot]}]=$?
+            pid=${slot_pids[slot]}
+            while :; do
+                wait "${pid}"
+                status=$?
+                # A trapped SIGINT can interrupt wait before the worker has exited.
+                if (( status <= 128 )) || ! kill -0 "${pid}" 2>/dev/null; then
+                    break
+                fi
+            done
+            results[${slot_result_indices[slot]}]=${status}
         done
         echo "Gallery: [$(basename "${CNT}")] Results: ${results[*]}"
         echo
@@ -680,7 +699,7 @@ function year_loop() {
         if [[ ${G_SHUTDOWN} ]]; then
             (( OPT_CONCURRENT_GALLERY || OPT_CONCURRENT_MONTH )) && L_PID="${BASHPID}" || L_PID="${!}"
             echo "Quitting #${L_PID}@${FUNCNAME[0]}()"
-            exit
+            exit 130
         fi
 
     done
@@ -735,7 +754,7 @@ function gallery_loop() {
         if [[ ${G_SHUTDOWN} ]]; then
             (( OPT_CONCURRENT_GALLERY || OPT_CONCURRENT_MONTH )) && L_PID="${BASHPID}" || L_PID="${!}"
             echo "Quitting #${L_PID}@${FUNCNAME[0]}()"
-            exit
+            exit 130
         fi
     done
 
