@@ -557,7 +557,6 @@ function month_loop() {
         h_rule -
         w_echo "MONTH: $MONTH [${BASE_URL}${CNT}${YEAR}/${MONTH}]"
         h_rule -
-        echo "${BASE_URL}${CNT}${YEAR}/${MONTH}"
         DETAIL_PAGE_LIST=()
         DETAIL_PAGE_LIST=($(curl -s "${BASE_URL}${CNT}${YEAR}/${MONTH}" \
             | grep "${SCRAPING_KEYWORD}" \
