@@ -594,13 +594,12 @@ function month_loop() {
                     fi
                 done
                 (( slot <= OPT_MAX_CONCURRENCY )) && break
-                sleep 1
+                sleep 0.05
             done
             day_loop "${slot}" "${DETAIL_PAGE_LIST[@]}" &
             slot_pids[slot]=$!
             slot_result_indices[slot]=${result_index}
             (( result_index++ ))
-            sleep 1
         else
             # Sequential processing
             day_loop 1 "${DETAIL_PAGE_LIST[@]}"
