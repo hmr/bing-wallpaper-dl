@@ -565,7 +565,8 @@ function month_loop() {
             | "${GNU_SED_BIN}" -e 's/href="\(.\+\)"/\1/g'))
 
         if (( ${#DETAIL_PAGE_LIST[@]} == 0 )); then
-            echo "No image links found at ${BASE_URL}${CNT}${YEAR}/${MONTH}. Skipping older months for this gallery."
+            echo "No image links found at ${BASE_URL}${CNT}${YEAR}/${MONTH}"
+            echo "Skipping older months for this gallery."
             BREAK_TO_NEXT_GALLERY=1
             break
         fi
