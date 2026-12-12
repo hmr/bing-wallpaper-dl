@@ -134,6 +134,11 @@ function h_rule() {
     echo
 }
 
+# Give each SQLite connection time to wait for a concurrent writer.
+function query_db() {
+    sqlite3 -cmd '.timeout 5000' "${DB_FILE}" "$@"
+}
+
 # Create blank database.
 # Args: None
 function create_table() {
@@ -147,7 +152,7 @@ function create_table() {
         site_url        text
     );"
 
-    if ! sqlite3 "${DB_FILE}" "${SQL}"; then
+    if ! query_db "${SQL}"; then
         echo "ERROR: create table(1) failed."
         exit 3
     fi
@@ -173,7 +178,7 @@ function create_table() {
         long_desc       text
     );"
 
-    if ! sqlite3 "${DB_FILE}" "${SQL}"; then
+    if ! query_db "${SQL}"; then
         echo "ERROR: create table(2) failed."
         exit 3
     fi
@@ -193,7 +198,7 @@ function check_table_existence() {
     local table_name="${1}"
 
     local query="SELECT name FROM sqlite_master WHERE type='table' AND name='${table_name}';"
-    local result=$(sqlite3 "${DB_FILE}" "$query")
+    local result=$(query_db "$query")
 
     if [[ "$result" == "$table_name" ]]; then
         return 0
@@ -212,8 +217,8 @@ function get_count_hash_duplicated() {
     local hash_blake3="${1}"
 
     local query="SELECT count(1) FROM bing_photos WHERE hash_blake3='${hash_blake3}'"
-    local count="$(sqlite3 "${DB_FILE}" "${query}")" \
-        || { echo "ERROR: sqlite3 error $? at ${FUNCNAME[0]}()"; exit 1;}
+    local count
+    count=$(query_db "${query}") || return 1
 
     echo "${count}"
 }
@@ -228,8 +233,8 @@ function get_info_hash_duplicated() {
     local hash_blake3="${1}"
 
     local query="SELECT gallery_id,updated_date,title FROM bing_photos WHERE hash_blake3='${hash_blake3}'"
-    local result="$(sqlite3 "${DB_FILE}" "${query}")" \
-        || { echo "ERROR: sqlite3 error $? at ${FUNCNAME[0]}()"; exit 1;}
+    local result
+    result=$(query_db "${query}") || return 1
 
     echo "${result}"
 }
@@ -244,7 +249,7 @@ function get_last_downloaded_by_gallery() {
     local gallery_id="$(basename "${1}")"
     local query="SELECT max(updated_date) FROM bing_photos WHERE gallery_id='${gallery_id}' GROUP BY gallery_id"
     local updated_date
-    updated_date=$(sqlite3 "${DB_FILE}" "${query}") || return 1
+    updated_date=$(query_db "${query}") || return 1
 
     echo "${updated_date:-${DEFAULT_END_AT}}"
 }
@@ -262,7 +267,7 @@ function check_db_detail_page() {
     local RECORDS=0
     local RETCODE="255"
     while [[ ${RETCODE} -ne 0 ]]; do
-        RECORDS="$(sqlite3 "${DB_FILE}" <<< "${SQL_SELECT}" 2>> "${ERROR_LOG_FILE}")"
+        RECORDS="$(query_db <<< "${SQL_SELECT}" 2>> "${ERROR_LOG_FILE}")"
         RETCODE=$?
         if [[ ${RETCODE} -ne 0 ]]; then
             echo "ERROR: DB select error [code:${RETCODE}] @ ${FUNCNAME[0]}" >> "${ERROR_LOG_FILE}"
@@ -289,7 +294,7 @@ function check_db_filename() {
     local RECORDS=0
     local RETCODE="255"
     while [[ ${RETCODE} -ne 0 ]]; do
-        RECORDS="$(sqlite3 "${DB_FILE}" <<< "${SQL_SELECT}" 2>> "${ERROR_LOG_FILE}")"
+        RECORDS="$(query_db <<< "${SQL_SELECT}" 2>> "${ERROR_LOG_FILE}")"
         RETCODE=$?
         if [[ ${RETCODE} -ne 0 ]]; then
             echo "ERROR: ${PHOTO_DATE} ${GALLERY_ID} ${PHOTO_FILE_URL} DB select error [code:${RETCODE}] @ ${FUNCNAME[0]}" >> "${ERROR_LOG_FILE}"
@@ -298,7 +303,7 @@ function check_db_filename() {
     if (( RECORDS > 0 )); then
         w_echo "Already downloaded! [${PHOTO_ORIG_FILENAME}] @ ${FUNCNAME[0]}()"
         SQL_SELECT="SELECT gallery_id,updated_date,title FROM bing_photos WHERE orig_filename='${PHOTO_ORIG_FILENAME}'"
-        local TITLE="$(sqlite3 "${DB_FILE}" <<< "${SQL_SELECT}" 2>> "${ERROR_LOG_FILE}")"
+        local TITLE="$(query_db <<< "${SQL_SELECT}" 2>> "${ERROR_LOG_FILE}")"
         w_echo "    as '${TITLE}'"
     fi
 
@@ -431,7 +436,11 @@ function do_download() {
     # Get and check hash
     local HASH_BLAKE3="$(b3sum --no-names "${PHOTO_FILENAME}")"
     # w_echo "HASH_BLAKE3: ${HASH_BLAKE3}"
-    local HASH_DUP_COUNT="$(get_count_hash_duplicated "${HASH_BLAKE3}")"
+    local HASH_DUP_COUNT
+    if ! HASH_DUP_COUNT=$(get_count_hash_duplicated "${HASH_BLAKE3}"); then
+        echo "ERROR: Cannot check for a duplicate hash: ${DETAIL_PAGE_URL}" >&2
+        return 1
+    fi
     if (( HASH_DUP_COUNT > 0 )); then
         local FLG_HASH_DUP=1
         w_echo "Skip due to hash duplication."
@@ -453,7 +462,7 @@ function do_download() {
         local RETCODE="255"
         while [[ ${RETCODE} -ne 0 ]]; do
             local SQL_INSERT="INSERT INTO bing_photos(site_id, gallery_id, original_date, updated_date, title, photo_url, width, height, orig_filename, saved_filename, hash_blake3, detail_page, copyright, short_desc, long_desc) VALUES ('${SITE_ID}', '${GALLERY_ID}', '${PHOTO_DATE}', '${PHOTO_DATE}', '${PHOTO_TITLE}', '${PHOTO_FILE_URL}', '${PHOTO_WIDTH}', '${PHOTO_HEIGHT}', '${PHOTO_ORIG_FILENAME}', '${PHOTO_FILENAME2#"output/"}', '${HASH_BLAKE3}', '$(basename "${DETAIL_PAGE_URL}")', '${PHOTO_COPYRIGHT_SAFE}', '${PHOTO_SHORT_DESC}', '${PHOTO_LONG_DESC_SAFE}')"
-            sqlite3 "${DB_FILE}" <<< "${SQL_INSERT}" 2>> "${ERROR_LOG_FILE}"
+            query_db <<< "${SQL_INSERT}" 2>> "${ERROR_LOG_FILE}"
             RETCODE=$?
             if [[ ${RETCODE} -ne 0 ]]; then
                 echo "ERROR: ${PHOTO_DATE} ${GALLERY_ID} ${PHOTO_FILE_URL} DB insert error [code:${RETCODE}] @ ${FUNCNAME[0]}" >> "${ERROR_LOG_FILE}"
