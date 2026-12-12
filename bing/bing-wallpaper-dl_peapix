@@ -10,6 +10,7 @@
 # ORIGIN: 2024-03-25T22:03:23
 
 OPT_MAX_CONCURRENCY=4
+DEFAULT_END_AT="2010-01-01"
 
 # TODO: Output directory should be changeable as an option.
 OUTPUT_DIR="output"
@@ -233,24 +234,19 @@ function get_info_hash_duplicated() {
     echo "${result}"
 }
 
-# Returns the latest updated_date by gallery
+# Returns the latest updated_date by gallery, or the default cutoff if no rows exist.
 # Args: ${1}: gallery id
 function get_last_downloaded_by_gallery() {
     if [[ ${#} -lt 1 ]]; then
         echo "ERROR: Not enough args @ ${FUNCNAME[0]}()"
         exit 1
     fi
-    local gallery_id="$(basename "${CNT}")"
+    local gallery_id="$(basename "${1}")"
     local query="SELECT max(updated_date) FROM bing_photos WHERE gallery_id='${gallery_id}' GROUP BY gallery_id"
-    local updated_date=$(sqlite3 "${DB_FILE}" "${query}") \
-        || { echo "ERROR: sqlite3 error $? at ${FUNCNAME[0]}()"; exit 1;}
-    if [[ -z ${updated_date} ]]; then
-        echo "ERROR: Can't get updated_date from DB at ${FUNCNAME[0]}()"
-        echo "query: ${query}"
-        exit 1
-    fi
+    local updated_date
+    updated_date=$(sqlite3 "${DB_FILE}" "${query}") || return 1
 
-    echo "${updated_date}"
+    echo "${updated_date:-${DEFAULT_END_AT}}"
 }
 
 # Check the database for URL of detail pages.
@@ -965,7 +961,7 @@ if [[ ! ${OPT_START_FROM} ]]; then
     OPT_START_FROM=$(${GNU_DATE_BIN} +'%Y-%m-%d')
 fi
 if [[ ! ${OPT_END_AT} ]]; then
-    OPT_END_AT="2010-01-01"
+    OPT_END_AT="${DEFAULT_END_AT}"
 fi
 START_YEAR=${OPT_START_FROM:0:4}
 END_YEAR=${OPT_END_AT:0:4}
