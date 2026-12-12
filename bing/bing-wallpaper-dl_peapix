@@ -564,10 +564,10 @@ function month_loop() {
             | "${GNU_GREP_BIN}" -Po 'href=".+?"' \
             | "${GNU_SED_BIN}" -e 's/href="\(.\+\)"/\1/g'))
 
-        # Array null check
-        if [[ -z "${DETAIL_PAGE_LIST[*]-}" ]]; then
-            echo "ERROR: Can't parse HTML correctly @ ${FUNCNAME[0]}()"
-            exit 1
+        if (( ${#DETAIL_PAGE_LIST[@]} == 0 )); then
+            echo "No image links found at ${BASE_URL}${CNT}${YEAR}/${MONTH}. Skipping older months for this gallery."
+            BREAK_TO_NEXT_GALLERY=1
+            break
         fi
 
         if [[ ${OPT_CONCURRENT_MONTH} ]]; then
