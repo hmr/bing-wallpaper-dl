@@ -326,7 +326,7 @@ function get_and_parse_detail_page() {
     if [[ ${IS_404} ]]; then
         w_echo "ERROR: 404 Not Found (skip)"
         echo "ERROR: 404 Not Found [$GALLERY_ID] [${YEAR}/${MONTH}/$(printf "%02d" $((i+1))) / DL:${DOWNLOADED_NUM}] ${DETAIL_PAGE_URL}" >> "${ERROR_LOG_FILE}"
-        return
+        return 1
     fi
 
     # Scraping from the HTML
@@ -390,7 +390,9 @@ function do_download() {
 
     # Get photo detail data
     local PHOTO_FILE_URL="" PHOTO_ORIG_FILENAME="" PHOTO_TITLE="" PHOTO_TITLE_SAFE="" PHOTO_DATE="" PHOTO_SHORT_DESC="" PHOTO_FILENAME=""
-    get_and_parse_detail_page
+    if ! get_and_parse_detail_page; then
+        return 0
+    fi
     # w_echo "PHOTO_FILE_URL: ${PHOTO_FILE_URL}"
     w_echo "${PHOTO_DATE} ${PHOTO_TITLE}"
     # w_echo "PHOTO_ORIG_FILENAME: ${PHOTO_ORIG_FILENAME}"
