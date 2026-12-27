@@ -8,7 +8,7 @@ Clone this repository `git clone https://github.com/hmr/bing-wallpaper-dl.git`
 
 ### For Bing Wallpaper
 - cd to bing directory `cd bing`
-- mkdir output directory `mkdir output`
+- Wallpapers are saved in `output` by default. Use `--output-dir` to choose another directory.
 - 1st time execution
     - `./bing-wallpaper-dl_peapix --gallery-all --concurrent-month --ignore-url-check`
 - 2nd time execution
@@ -58,6 +58,9 @@ With `--concurrent-month`, process at most `N` months at the same time. Specify 
 Bing Wallpaper is available in many countries. This option is for selecting them. For example, to select Japan, use `--gallery-jp`. Multiple countries can be specified. `--gallery-all` is equivalent to specifying all countries.
 COUNTRY: all, jp, us, uk, au, ca, in, fr, it, de, es, br, cn
 [default: all]
+
+##### `--output-dir DIR`
+Save wallpapers in `DIR` (default: `output`). Missing directories are created automatically. For example, use `--output-dir "$HOME/Pictures/Bing Wallpapers"`. The database and error log stay in the working directory, so changing the output directory keeps the same download history.
 
 ##### --ignore-url-check
 By default, the downloader stops scanning the current gallery (or the current month with `--concurrent-month`) when it finds a detail page ID or original image filename already in the database. With `--ignore-url-check`, it skips that image and continues scanning.
