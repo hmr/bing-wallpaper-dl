@@ -12,7 +12,6 @@
 OPT_MAX_CONCURRENCY=4
 DEFAULT_END_AT="2009-12-31"
 
-# TODO: Output directory should be changeable as an option.
 OUTPUT_DIR="output"
 
 # TODO: DB file name should be changeable?
@@ -415,7 +414,6 @@ function do_download() {
 # Download and publish one photo. Return 2 for a skipped photo.
 function download_and_save_photo() (
     local download_dir
-    mkdir -p -- "${OUTPUT_DIR}" || return 1
     download_dir=$(mktemp -d "${OUTPUT_DIR}/.bing-download.XXXXXXXX") || return 1
     trap 'rm -rf -- "${download_dir}"' EXIT
     trap 'exit 130' SIGINT
@@ -433,8 +431,8 @@ function download_and_save_photo() (
             echo -e "Photo DL error [code: ${CURL_RES}] ${PHOTO_DATE} ${DETAIL_PAGE_URL} ${PHOTO_FILE_URL}" >> "${ERROR_LOG_FILE}"
             return 2
         fi
-        # File type check
-        FILE_TYPE="$(file "${PHOTO_FILENAME}")"
+        # Exclude the path, which may itself contain "JPEG".
+        FILE_TYPE="$(file -b "${PHOTO_FILENAME}")"
         if ! [[ ${FILE_TYPE} =~ "JPEG" ]]; then
             w_echo "ERROR: Website's internal error occured. Trying again."
             rm -f "${PHOTO_FILENAME}"
@@ -805,6 +803,7 @@ Process the command-line options for the script.
   --gallery-<CN>            Download wallpapers from these galleries. [default: all]
                             CN: all, jp, us, uk, au, ca, in, fr, it, de, es, br, cn
 
+  --output-dir <dir>        Save wallpapers in this directory. [default: output]
   --ignore-url-check        Doesn't stop if it was already downloaded photo.
   --auto-resume             Download from today to last downloaded date for each gallery.
   --start-from <yyyy-mm-dd> Start to download from this date. [default: today's date]
@@ -871,6 +870,14 @@ function mangle_options {
                     echo "ERROR: end-at: only 'YYYY-MM-DD' style is accepted."
                     exit 1
                 fi;;
+            --output-dir )
+                if [[ -z ${2} || ${2} == -* ]]; then
+                    echo "ERROR: --output-dir requires a directory path." >&2
+                    exit 1
+                fi
+                OUTPUT_DIR=${2}
+                echo "opt: output-dir ${OUTPUT_DIR}"
+                shift;;
             --dry-run )
                 OPT_DRY_RUN=1
                 echo "opt: dry-run";;
@@ -1057,5 +1064,11 @@ fi
 # Main process
 ATTEMPT_DIR=$(mktemp -d "${TMPDIR:-/tmp}/bing-wallpaper-attempts.XXXXXXXX") || exit 1
 trap 'rm -rf -- "${ATTEMPT_DIR}"' EXIT
+if [[ ${OPT_DRY_RUN} ]]; then
+    # Stage dry-run downloads without creating the requested output directory.
+    OUTPUT_DIR=${ATTEMPT_DIR}
+else
+    mkdir -p -- "${OUTPUT_DIR}" || exit 1
+fi
 gallery_loop
 # -> month_loop() -> day_loop() -> do_download()
