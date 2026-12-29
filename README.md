@@ -32,6 +32,8 @@ Any unix/linux/macOS with following softwares installed.
 
 By default, this script scans backwards from today through 2010-01-01, inclusive. You can select multiple galleries (countries).
 
+The final `Total downloads` line counts wallpapers saved during this run across all galleries and months. Skipped images and dry runs do not count.
+
 Syntax: `bing-wallpaper-dl_peapix [Options]`
 
 #### Options:

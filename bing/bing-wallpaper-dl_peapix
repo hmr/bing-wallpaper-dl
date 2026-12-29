@@ -403,7 +403,11 @@ function do_download() {
 
     download_and_save_photo
     case $? in
-        0 ) (( DOWNLOADED_NUM++ ));;
+        0 )
+            (( DOWNLOADED_NUM++ ))
+            # Month workers have separate counters. Append one byte per saved photo.
+            printf '.' >> "${ATTEMPT_DIR}/downloads" || return 1
+            ;;
         2 ) return 0;;
         * ) return 1;;
     esac
@@ -1064,6 +1068,7 @@ fi
 # Main process
 ATTEMPT_DIR=$(mktemp -d "${TMPDIR:-/tmp}/bing-wallpaper-attempts.XXXXXXXX") || exit 1
 trap 'rm -rf -- "${ATTEMPT_DIR}"' EXIT
+: > "${ATTEMPT_DIR}/downloads" || exit 1
 if [[ ${OPT_DRY_RUN} ]]; then
     # Stage dry-run downloads without creating the requested output directory.
     OUTPUT_DIR=${ATTEMPT_DIR}
@@ -1072,3 +1077,5 @@ else
 fi
 gallery_loop
 # -> month_loop() -> day_loop() -> do_download()
+total_downloads=$(wc -c < "${ATTEMPT_DIR}/downloads") || exit 1
+printf 'Total downloads: %d\n' "${total_downloads}"
